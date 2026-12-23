@@ -235,17 +235,21 @@ std::string WallpaperManager::wallpaper() const
     return m_wallpaperPath;
 }
 
-void WallpaperManager::setWallpaper(const std::string &path)
+void WallpaperManager::registerUserWallpaper(const std::string &wallpaperPath)
 {
-    const std::string wallpaperPath =
-            isManagedFolderWallpaper(path) ? absolutePath(path) : importUserWallpaper(path);
     if (exists(wallpaperPath) && isManagedUserWallpaper(wallpaperPath)
         && !contains(m_userWallpapers, wallpaperPath)) {
         m_userWallpapers.insert(m_userWallpapers.begin(), wallpaperPath);
         write("UserWallpapers", m_userWallpapers);
         userWallpapersChanged.emit();
     }
+}
 
+void WallpaperManager::setWallpaper(const std::string &path)
+{
+    const std::string wallpaperPath =
+            isManagedFolderWallpaper(path) ? absolutePath(path) : importUserWallpaper(path);
+    registerUserWallpaper(wallpaperPath);
     if (m_wallpaperPath != wallpaperPath) {
         m_wallpaperPath = wallpaperPath;
         write("Wallpaper", wallpaperPath);
