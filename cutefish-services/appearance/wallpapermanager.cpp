@@ -1,4 +1,5 @@
 #include "wallpapermanager.h"
+#include "heic_cleanup.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -263,13 +264,20 @@ void WallpaperManager::removeUserWallpaper(const std::string &path)
         return;
 
     std::error_code error;
-    if (exists(path) && !fs::remove(path, error))
+    const auto root = fs::path(userWallpaperDirectory()) / "medusa-heic";
+    const bool bundle = medusa::wallpaper::detail::managedCover(path, root);
+    if (!bundle && exists(path) && !fs::remove(path, error))
         return;
 
     removeAll(m_userWallpapers, path);
     write("UserWallpapers", m_userWallpapers);
 
+    auto release = [&] {
+        if (bundle)
+            medusa::wallpaper::releaseBundle(root, path, m_wallpaperPath, m_userWallpapers, m_wallpaperFolders);
+    };
     if (path != m_wallpaperPath) {
+        release();
         userWallpapersChanged.emit();
         return;
     }
@@ -299,6 +307,7 @@ void WallpaperManager::removeUserWallpaper(const std::string &path)
     if (replacement.empty())
         setBackgroundType(1);
 
+    release();
     userWallpapersChanged.emit();
 }
 

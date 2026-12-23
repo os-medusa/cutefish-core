@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: BSD-3-Clause
+cmake_minimum_required(VERSION 3.16)
+project(MedusaHeicImporter LANGUAGES CXX)
+include(GNUInstallDirs)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(MEDUSA_HEIF REQUIRED IMPORTED_TARGET libheif>=1.15)
+pkg_check_modules(MEDUSA_PLIST REQUIRED IMPORTED_TARGET libplist-2.0>=2.2)
+find_package(EXPAT REQUIRED)
+find_package(JPEG REQUIRED)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+
+add_library(medusa-heic-import-lib STATIC import.cpp metadata.cpp)
+target_compile_features(medusa-heic-import-lib PUBLIC cxx_std_17)
+target_include_directories(medusa-heic-import-lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(medusa-heic-import-lib PRIVATE PkgConfig::MEDUSA_HEIF
+    PkgConfig::MEDUSA_PLIST EXPAT::EXPAT JPEG::JPEG OpenSSL::Crypto)
+add_executable(medusa-wallpaper-import-heic main.cpp)
+target_link_libraries(medusa-wallpaper-import-heic PRIVATE medusa-heic-import-lib)
+install(TARGETS medusa-wallpaper-import-heic RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+option(MEDUSA_HEIC_IMPORT_TESTS "Build native HEIC fixture generator and integration test" OFF)
+if(MEDUSA_HEIC_IMPORT_TESTS)
+    enable_testing()
+    add_executable(medusa-heic-fixture tests/fixture.cpp)
+    target_compile_features(medusa-heic-fixture PRIVATE cxx_std_17)
+    target_link_libraries(medusa-heic-fixture PRIVATE PkgConfig::MEDUSA_HEIF PkgConfig::MEDUSA_PLIST OpenSSL::Crypto)
+    add_executable(medusa-heic-check-jpeg tests/check_jpeg.cpp)
+    target_link_libraries(medusa-heic-check-jpeg PRIVATE JPEG::JPEG)
+    add_test(NAME medusa_native_heic_import COMMAND /bin/sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/import.sh
+        $<TARGET_FILE:medusa-wallpaper-import-heic> $<TARGET_FILE:medusa-heic-fixture> $<TARGET_FILE:medusa-heic-check-jpeg>)
+endif()
